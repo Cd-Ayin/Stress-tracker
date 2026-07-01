@@ -1,0 +1,552 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>เครื่องตรวจจับอารมณ์</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    background: #0f1115;
+    color: #eaeaea;
+    padding: 16px;
+    min-height: 100vh;
+  }
+  .page-title {
+    text-align: center;
+    margin-bottom: 16px;
+  }
+  .layout {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    align-items: center;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  .col-left, .col-right {
+    width: 100%;
+    max-width: 420px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  @media (min-width: 760px) {
+    .layout {
+      flex-direction: row;
+      align-items: flex-start;
+      justify-content: center;
+    }
+    .col-left, .col-right {
+      max-width: 420px;
+    }
+  }
+  h1 {
+    font-size: 18px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    text-align: center;
+  }
+  .subtitle {
+    font-size: 12px;
+    color: #888;
+    margin-bottom: 0;
+    text-align: center;
+    max-width: 500px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+  .video-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 420px;
+    border-radius: 16px;
+    overflow: hidden;
+    background: #000;
+    box-shadow: 0 0 0 1px #2a2d34;
+  }
+  video, canvas {
+    width: 100%;
+    display: block;
+  }
+  canvas {
+    position: absolute;
+    top: 0;
+    left: 0;
+  }
+  #startBtn {
+    margin-top: 16px;
+    padding: 12px 28px;
+    border: none;
+    border-radius: 999px;
+    background: #4f7cff;
+    color: white;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  #startBtn:active { opacity: 0.8; }
+  #switchCamBtn {
+    margin-top: 8px;
+    padding: 8px 18px;
+    border: none;
+    border-radius: 999px;
+    background: #2a2d34;
+    color: #ccc;
+    font-size: 13px;
+    cursor: pointer;
+  }
+  .loading {
+    font-size: 13px;
+    color: #888;
+    margin-top: 10px;
+    text-align: center;
+    max-width: 420px;
+  }
+  .results {
+    width: 100%;
+    max-width: 420px;
+    margin-top: 16px;
+    padding: 16px;
+    border-radius: 16px;
+    background: #1a1d24;
+  }
+  .top-emotion {
+    font-size: 22px;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: 14px;
+    text-transform: capitalize;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 8px;
+    font-size: 13px;
+  }
+  .row .name {
+    width: 70px;
+    color: #aaa;
+    text-transform: capitalize;
+  }
+  .row .track {
+    flex: 1;
+    height: 10px;
+    background: #2a2d34;
+    border-radius: 5px;
+    overflow: hidden;
+  }
+  .row .fill {
+    height: 100%;
+    background: #4f7cff;
+    width: 0%;
+    transition: width 0.2s ease;
+  }
+  .row .pct {
+    width: 40px;
+    text-align: right;
+    color: #ccc;
+    font-variant-numeric: tabular-nums;
+  }
+  .tabs {
+    width: 100%;
+    display: flex;
+    border-bottom: 1px solid #2a2d34;
+  }
+  .tab-btn {
+    flex: 1;
+    background: none;
+    border: none;
+    color: #888;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 10px 0;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+  }
+  .tab-btn.active {
+    color: #eaeaea;
+    border-bottom-color: #4f7cff;
+  }
+  .tab-panel {
+    width: 100%;
+    display: none;
+  }
+  .tab-panel.active {
+    display: block;
+  }
+  .log-list {
+    max-height: 70vh;
+    overflow-y: auto;
+    margin-top: 10px;
+    width: 100%;
+  }
+  .log-entry {
+    padding: 8px 10px;
+    border-bottom: 1px solid #22252c;
+    font-size: 12px;
+    display: flex;
+    justify-content: space-between;
+    color: #bbb;
+  }
+  .log-entry .time {
+    color: #666;
+    width: 80px;
+    flex-shrink: 0;
+  }
+  .log-entry .main {
+    flex: 1;
+    text-transform: capitalize;
+  }
+  .summary-entry {
+    padding: 12px;
+    border-radius: 10px;
+    margin-top: 8px;
+    background: #1a1d24;
+  }
+  .summary-entry .time {
+    font-size: 11px;
+    color: #666;
+  }
+  .summary-entry .verdict {
+    font-size: 16px;
+    font-weight: 700;
+    margin: 4px 0;
+  }
+  .summary-entry .verdict.stressed { color: #f87171; }
+  .summary-entry .verdict.not-stressed { color: #4ade80; }
+  .summary-entry .detail {
+    font-size: 11px;
+    color: #999;
+  }
+  .clear-btn {
+    margin-top: 10px;
+    padding: 8px 16px;
+    border: none;
+    border-radius: 8px;
+    background: #2a2d34;
+    color: #ccc;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .empty-msg {
+    color: #666;
+    font-size: 13px;
+    text-align: center;
+    padding: 20px 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="page-title">
+  <h1>เครื่องตรวจจับอารมณ์</h1>
+  <div class="subtitle">ตรวจจับสีหน้าแบบเรียลไทม์ด้วย face-api.js ประมวลผลในเบราว์เซอร์ทั้งหมด — ไม่มีการอัปโหลดข้อมูล</div>
+</div>
+
+<div class="layout">
+  <div class="col-left">
+    <div class="video-wrap">
+      <video id="video" autoplay muted playsinline></video>
+      <canvas id="overlay"></canvas>
+    </div>
+
+    <button id="startBtn">เริ่มกล้อง</button>
+    <button id="switchCamBtn" style="display:none;">สลับกล้อง</button>
+    <div class="loading" id="loadingMsg"></div>
+
+    <div class="results" id="results" style="display:none;">
+      <div class="top-emotion" id="topEmotion">—</div>
+      <div id="rows"></div>
+    </div>
+  </div>
+
+  <div class="col-right">
+    <div class="tabs" id="tabs" style="display:none;">
+      <button class="tab-btn active" data-tab="frames">บันทึกทุกเฟรม</button>
+      <button class="tab-btn" data-tab="summary">บันทึกความเครียด</button>
+    </div>
+
+    <div class="tab-panel active" id="tab-frames">
+      <button class="clear-btn" id="clearFrames">ล้างข้อมูล</button>
+      <div class="log-list" id="frameLog"><div class="empty-msg">ยังไม่มีข้อมูล — กดเริ่มกล้อง</div></div>
+    </div>
+
+    <div class="tab-panel" id="tab-summary">
+      <button class="clear-btn" id="clearSummary">ล้างข้อมูล</button>
+      <div class="log-list" id="summaryLog"><div class="empty-msg">สรุปผลจะแสดงทุก 1 วินาทีเมื่อเริ่มทำงาน</div></div>
+    </div>
+  </div>
+</div>
+
+<script>
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = src;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.appendChild(s);
+  });
+}
+
+const CDN_SOURCES = [
+  'https://cdnjs.cloudflare.com/ajax/libs/face-api.js/0.22.2/face-api.min.js',
+  'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js',
+  'https://unpkg.com/face-api.js@0.22.2/dist/face-api.min.js'
+];
+
+async function ensureFaceApiLoaded() {
+  if (typeof faceapi !== 'undefined') return;
+  for (const src of CDN_SOURCES) {
+    try {
+      await loadScript(src);
+      if (typeof faceapi !== 'undefined') return;
+    } catch (e) {
+      // try next source
+    }
+  }
+  throw new Error('Could not load face-api.js from any CDN. Check your internet connection or try a different browser.');
+}
+</script>
+<script>
+const video = document.getElementById('video');
+const overlay = document.getElementById('overlay');
+const startBtn = document.getElementById('startBtn');
+const switchCamBtn = document.getElementById('switchCamBtn');
+const loadingMsg = document.getElementById('loadingMsg');
+const results = document.getElementById('results');
+const topEmotion = document.getElementById('topEmotion');
+const rowsContainer = document.getElementById('rows');
+const tabs = document.getElementById('tabs');
+const frameLog = document.getElementById('frameLog');
+const summaryLog = document.getElementById('summaryLog');
+
+const EMOTION_TH = {
+  neutral: 'ปกติ',
+  happy: 'มีความสุข',
+  sad: 'เศร้า',
+  angry: 'โกรธ',
+  fearful: 'กลัว',
+  disgusted: 'รังเกียจ',
+  surprised: 'ประหลาดใจ'
+};
+
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+
+document.getElementById('clearFrames').addEventListener('click', () => {
+  frameLog.innerHTML = '<div class="empty-msg">ยังไม่มีข้อมูล</div>';
+});
+document.getElementById('clearSummary').addEventListener('click', () => {
+  summaryLog.innerHTML = '<div class="empty-msg">ยังไม่มีสรุปผล</div>';
+});
+
+const EMOTIONS = ['neutral', 'happy', 'sad', 'angry', 'fearful', 'disgusted', 'surprised'];
+
+// build the rows once
+EMOTIONS.forEach(name => {
+  const row = document.createElement('div');
+  row.className = 'row';
+  row.innerHTML = `
+    <div class="name">${EMOTION_TH[name]}</div>
+    <div class="track"><div class="fill" id="fill-${name}"></div></div>
+    <div class="pct" id="pct-${name}">0%</div>
+  `;
+  rowsContainer.appendChild(row);
+});
+
+let modelsReady = false;
+let currentStream = null;
+let videoDevices = [];
+let currentDeviceIndex = 0;
+const MODEL_URL = 'https://raw.githubusercontent.com/justadudewhohacks/face-api.js/master/weights';
+
+async function loadModels() {
+  loadingMsg.textContent = 'กำลังโหลดโมเดลใบหน้า...';
+  await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+  await faceapi.nets.faceExpressionNet.loadFromUri(MODEL_URL);
+  modelsReady = true;
+  loadingMsg.textContent = '';
+}
+
+function stopCurrentStream() {
+  if (currentStream) {
+    currentStream.getTracks().forEach(t => t.stop());
+    currentStream = null;
+  }
+}
+
+async function openCamera(deviceId) {
+  stopCurrentStream();
+  const constraints = deviceId
+    ? { video: { deviceId: { exact: deviceId } } }
+    : { video: { facingMode: 'user' } };
+  const stream = await navigator.mediaDevices.getUserMedia(constraints);
+  currentStream = stream;
+  video.srcObject = stream;
+  await video.play();
+}
+
+async function refreshDeviceList() {
+  try {
+    const devices = await navigator.mediaDevices.enumerateDevices();
+    videoDevices = devices.filter(d => d.kind === 'videoinput');
+    if (videoDevices.length > 1) {
+      switchCamBtn.style.display = 'inline-block';
+    }
+    // try to find current device index by matching active track label
+    if (currentStream) {
+      const track = currentStream.getVideoTracks()[0];
+      const label = track && track.label;
+      const idx = videoDevices.findIndex(d => d.label === label);
+      if (idx >= 0) currentDeviceIndex = idx;
+    }
+  } catch (e) {
+    // enumerateDevices may fail without permission; ignore, switch button just won't appear
+  }
+}
+
+async function startCamera() {
+  startBtn.disabled = true;
+  startBtn.textContent = 'กำลังโหลด...';
+  try {
+    loadingMsg.textContent = 'กำลังโหลดไลบรารี...';
+    await ensureFaceApiLoaded();
+    if (!modelsReady) await loadModels();
+    await openCamera(null); // prefer front-facing via facingMode:'user'
+    await refreshDeviceList();
+    startBtn.style.display = 'none';
+    results.style.display = 'block';
+    tabs.style.display = 'flex';
+    detectLoop();
+  } catch (err) {
+    loadingMsg.textContent = 'เกิดข้อผิดพลาดกับกล้อง: ' + err.message + ' — ลองเปิดไฟล์นี้ใน Safari โดยตรง (ไม่ใช่ผ่านแอปอื่น)';
+    startBtn.disabled = false;
+    startBtn.textContent = 'ลองอีกครั้ง';
+  }
+}
+
+switchCamBtn.addEventListener('click', async () => {
+  if (videoDevices.length === 0) return;
+  currentDeviceIndex = (currentDeviceIndex + 1) % videoDevices.length;
+  try {
+    await openCamera(videoDevices[currentDeviceIndex].deviceId);
+  } catch (e) {
+    loadingMsg.textContent = 'ไม่สามารถสลับกล้องได้: ' + e.message;
+  }
+});
+
+function resizeOverlay() {
+  overlay.width = video.videoWidth;
+  overlay.height = video.videoHeight;
+}
+
+let secondBuffer = []; // expression readings captured within the current 1s window
+let bucketStart = null;
+
+function fmtTime(d) {
+  return d.toLocaleTimeString([], { hour12: false }) + '.' + String(d.getMilliseconds()).padStart(3, '0').slice(0, 1);
+}
+
+function logFrame(exp, topExpr, ts) {
+  if (frameLog.querySelector('.empty-msg')) frameLog.innerHTML = '';
+  const entry = document.createElement('div');
+  entry.className = 'log-entry';
+  entry.innerHTML = `<span class="time">${fmtTime(ts)}</span><span class="main">${EMOTION_TH[topExpr]} ${(exp[topExpr]*100).toFixed(0)}%</span>`;
+  frameLog.insertBefore(entry, frameLog.firstChild);
+  // cap log length so it doesn't grow forever
+  while (frameLog.children.length > 300) frameLog.removeChild(frameLog.lastChild);
+}
+
+function logSummary(avgExp, ts, frameCount) {
+  if (summaryLog.querySelector('.empty-msg')) summaryLog.innerHTML = '';
+
+  const tense = avgExp.angry + avgExp.fearful + avgExp.disgusted + avgExp.sad;
+  const calm = avgExp.happy + avgExp.neutral;
+  const isStressed = tense > calm;
+
+  const entry = document.createElement('div');
+  entry.className = 'summary-entry';
+  entry.innerHTML = `
+    <div class="time">${ts.toLocaleTimeString([], { hour12: false })} · ${frameCount} เฟรม</div>
+    <div class="verdict ${isStressed ? 'stressed' : 'not-stressed'}">${isStressed ? '😬 เครียด' : '😌 ไม่เครียด'}</div>
+    <div class="detail">ตึงเครียด: ${(tense*100).toFixed(0)}% &nbsp;|&nbsp; สงบ: ${(calm*100).toFixed(0)}%</div>
+  `;
+  summaryLog.insertBefore(entry, summaryLog.firstChild);
+  while (summaryLog.children.length > 200) summaryLog.removeChild(summaryLog.lastChild);
+}
+
+function flushSecondBucket() {
+  if (secondBuffer.length === 0) return;
+  const avg = {};
+  EMOTIONS.forEach(name => {
+    avg[name] = secondBuffer.reduce((sum, e) => sum + (e[name] || 0), 0) / secondBuffer.length;
+  });
+  logSummary(avg, new Date(), secondBuffer.length);
+  secondBuffer = [];
+}
+
+async function detectLoop() {
+  resizeOverlay();
+  const ctx = overlay.getContext('2d');
+  bucketStart = Date.now();
+
+  setInterval(async () => {
+    if (video.readyState < 2) return;
+    const result = await faceapi
+      .detectSingleFace(video, new faceapi.TinyFaceDetectorOptions())
+      .withFaceExpressions();
+
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+
+    // check if we've crossed a 1-second boundary; flush regardless of face presence
+    if (Date.now() - bucketStart >= 1000) {
+      flushSecondBucket();
+      bucketStart = Date.now();
+    }
+
+    if (!result) {
+      topEmotion.textContent = 'ไม่พบใบหน้า';
+      return;
+    }
+
+    // draw box
+    const box = result.detection.box;
+    ctx.strokeStyle = '#4f7cff';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(box.x, box.y, box.width, box.height);
+
+    const exp = result.expressions;
+
+    EMOTIONS.forEach(name => {
+      const val = exp[name] || 0;
+      const pct = Math.round(val * 100);
+      document.getElementById(`fill-${name}`).style.width = pct + '%';
+      document.getElementById(`pct-${name}`).textContent = pct + '%';
+    });
+
+    const sorted = Object.entries(exp).sort((a, b) => b[1] - a[1]);
+    topEmotion.textContent = EMOTION_TH[sorted[0][0]];
+
+    // log this frame + add to current second's buffer
+    const now = new Date();
+    logFrame(exp, sorted[0][0], now);
+    secondBuffer.push(exp);
+  }, 300);
+}
+
+startBtn.addEventListener('click', startCamera);
+</script>
+
+</body>
+</html>
